@@ -1,0 +1,6 @@
+{
+  "name": "CraftAtlas",
+  "description": "Minecraft Java Edition modpack encyclopedia and mod directory — explore every modpack, included mods, versions, loaders, RAM specs, and live Modrinth packs in Hindi and English.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
