@@ -10,6 +10,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ComparePacksView } from './components/ComparePacksView';
+import { LegalInfoView, LegalSection } from './components/LegalInfoView';
 import { ModDetailModal } from './components/ModDetailModal';
 import { ModDirectoryView } from './components/ModDirectoryView';
 import { ModpackDetailView } from './components/ModpackDetailView';
@@ -50,6 +51,14 @@ export default function App() {
   const [pcModalOpen, setPcModalOpen] = useState(false);
   const [savedPcSpecs, setSavedPcSpecs] = useState<PcSpecs | null>(null);
   const [onlyCompatible, setOnlyCompatible] = useState(false);
+  const [legalSection, setLegalSection] = useState<LegalSection | null>(() => {
+    const hash = window.location.hash.replace('#', '');
+    if (hash === 'about') return 'about';
+    if (hash === 'contact') return 'contact';
+    if (hash === 'privacy-policy' || hash === 'privacy') return 'privacy';
+    if (hash === 'disclaimer') return 'disclaimer';
+    return null;
+  });
 
   const catalogRef = useRef<HTMLDivElement>(null);
   const t = UI_COPY[lang];
@@ -58,6 +67,20 @@ export default function App() {
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.lang = lang;
   }, [isDark, lang]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const hash = window.location.hash.replace('#', '');
+      if (hash === 'about') setLegalSection('about');
+      else if (hash === 'contact') setLegalSection('contact');
+      else if (hash === 'privacy-policy' || hash === 'privacy')
+        setLegalSection('privacy');
+      else if (hash === 'disclaimer') setLegalSection('disclaimer');
+      else setLegalSection(null);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   const modNameMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -138,7 +161,19 @@ export default function App() {
     return MODPACKS_CATALOG.find((p) => p.id === selectedPackId) ?? null;
   }, [selectedPackId]);
 
+  const clearLegalHash = () => {
+    if (window.location.hash) {
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.search
+      );
+    }
+  };
+
   const handleSelectTab = (tab: ActiveTab) => {
+    setLegalSection(null);
+    clearLegalHash();
     setActiveTab(tab);
     if (tab !== 'modpacks') {
       setSelectedPackId(null);
@@ -146,12 +181,29 @@ export default function App() {
   };
 
   const handleOpenPack = (packId: string) => {
+    setLegalSection(null);
+    clearLegalHash();
     setActiveTab('modpacks');
     setSelectedPackId(packId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleOpenLegal = (section: LegalSection) => {
+    const hashMap: Record<LegalSection, string> = {
+      about: '#about',
+      contact: '#contact',
+      privacy: '#privacy-policy',
+      disclaimer: '#disclaimer',
+    };
+    setLegalSection(section);
+    setSelectedPackId(null);
+    window.history.replaceState(null, '', hashMap[section]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const scrollToCatalog = () => {
+    setLegalSection(null);
+    clearLegalHash();
     setActiveTab('modpacks');
     setSelectedPackId(null);
     setTimeout(() => {
@@ -172,7 +224,7 @@ export default function App() {
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {/* Hero Section (visible on main Modpacks list) */}
-        {activeTab === 'modpacks' && !selectedPack && (
+        {!legalSection && activeTab === 'modpacks' && !selectedPack && (
           <section className="mb-10 space-y-6">
             <div className="grid grid-cols-1 items-stretch gap-8 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#111722] lg:grid-cols-12 lg:p-8">
               <div className="flex flex-col justify-center lg:col-span-6">
@@ -386,18 +438,27 @@ export default function App() {
         </div>
 
         {/* Route Views */}
-        {activeTab === 'modpacks' && selectedPack && (
-          <ModpackDetailView
-            pack={selectedPack}
+        {legalSection ? (
+          <LegalInfoView
             lang={lang}
-            savedPcSpecs={savedPcSpecs}
-            onOpenPcChecker={() => setPcModalOpen(true)}
-            onBack={() => setSelectedPackId(null)}
-            onInspectMod={(mod) => setInspectedMod(mod)}
+            section={legalSection}
+            onSelectSection={handleOpenLegal}
+            onBack={() => handleSelectTab('modpacks')}
           />
-        )}
+        ) : (
+          <>
+            {activeTab === 'modpacks' && selectedPack && (
+              <ModpackDetailView
+                pack={selectedPack}
+                lang={lang}
+                savedPcSpecs={savedPcSpecs}
+                onOpenPcChecker={() => setPcModalOpen(true)}
+                onBack={() => setSelectedPackId(null)}
+                onInspectMod={(mod) => setInspectedMod(mod)}
+              />
+            )}
 
-        {activeTab === 'modpacks' && !selectedPack && (
+            {activeTab === 'modpacks' && !selectedPack && (
           <section ref={catalogRef} className="space-y-6">
             {/* Search & Dropdown Filters */}
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -676,55 +737,173 @@ export default function App() {
           </section>
         )}
 
-        {activeTab === 'mods' && (
-          <ModDirectoryView
-            lang={lang}
-            onInspectMod={(mod) => setInspectedMod(mod)}
-          />
-        )}
+            {activeTab === 'mods' && (
+              <ModDirectoryView
+                lang={lang}
+                onInspectMod={(mod) => setInspectedMod(mod)}
+              />
+            )}
 
-        {activeTab === 'compare' && (
-          <ComparePacksView
-            lang={lang}
-            onInspectMod={(mod) => setInspectedMod(mod)}
-          />
-        )}
+            {activeTab === 'compare' && (
+              <ComparePacksView
+                lang={lang}
+                onInspectMod={(mod) => setInspectedMod(mod)}
+              />
+            )}
 
-        {activeTab === 'live' && <ModrinthLiveView lang={lang} />}
+            {activeTab === 'live' && <ModrinthLiveView lang={lang} />}
+          </>
+        )}
       </main>
 
-      <footer className="mt-16 border-t border-slate-200 py-8 dark:border-slate-800">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:items-center sm:px-6 lg:px-8">
-          <p>{t.footerNote}</p>
-          <div className="flex items-center gap-5">
-            <button
-              type="button"
-              onClick={() => handleSelectTab('modpacks')}
-              className="cursor-pointer hover:text-slate-900 dark:hover:text-white"
-            >
-              {t.navModpacks}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectTab('mods')}
-              className="cursor-pointer hover:text-slate-900 dark:hover:text-white"
-            >
-              {t.navMods}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectTab('compare')}
-              className="cursor-pointer hover:text-slate-900 dark:hover:text-white"
-            >
-              {t.navCompare}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectTab('live')}
-              className="cursor-pointer hover:text-slate-900 dark:hover:text-white"
-            >
-              {t.navLive}
-            </button>
+      <footer className="mt-16 border-t border-slate-200 bg-white/60 py-12 dark:border-slate-800 dark:bg-[#0D121A]">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
+            {/* About & Disclaimer Summary */}
+            <div className="space-y-3 md:col-span-6">
+              <div className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                {t.brand}
+              </div>
+              <p className="max-w-md text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                {lang === 'hi'
+                  ? 'CraftAtlas Minecraft Java Edition खिलाड़ियों के लिए एक स्वतंत्र मॉडपैक विश्वकोश है — यहाँ आप CurseForge व Modrinth मॉडपैक्स के अंदर शामिल सभी मॉड्स, RAM आवश्यकता और PC कम्पैटिबिलिटी देख सकते हैं।'
+                  : 'CraftAtlas is an independent Minecraft Java Edition modpack encyclopedia providing full installed mod lists, progression guides, PC hardware checks, and live CurseForge & Modrinth inspection.'}
+              </p>
+              <p className="max-w-md text-xs leading-relaxed text-slate-500 dark:text-slate-500">
+                {lang === 'hi'
+                  ? 'अस्वीकरण: यह Mojang AB, Microsoft, CurseForge या Modrinth से संबद्ध आधिकारिक उत्पाद नहीं है।'
+                  : 'Disclaimer: CraftAtlas is not an official Minecraft product and is not affiliated with Mojang AB, Microsoft, CurseForge, or Modrinth.'}
+              </p>
+            </div>
+
+            {/* Explore Links */}
+            <div className="space-y-3 md:col-span-3">
+              <h2 className="text-xs font-semibold text-slate-900 dark:text-white">
+                {lang === 'hi' ? 'एक्सप्लोर करें' : 'Explore'}
+              </h2>
+              <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-400">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('modpacks')}
+                    className="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400"
+                  >
+                    {t.navModpacks}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('mods')}
+                    className="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400"
+                  >
+                    {t.navMods}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('compare')}
+                    className="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400"
+                  >
+                    {t.navCompare}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('live')}
+                    className="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400"
+                  >
+                    {t.navLive}
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            {/* Site Info & Legal Pages */}
+            <div className="space-y-3 md:col-span-3">
+              <h2 className="text-xs font-semibold text-slate-900 dark:text-white">
+                {lang === 'hi' ? 'जानकारी व नीतियां' : 'Company & Legal'}
+              </h2>
+              <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-400">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenLegal('about')}
+                    className="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400"
+                  >
+                    {lang === 'hi' ? 'About Us (हमारे बारे में)' : 'About Us'}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenLegal('contact')}
+                    className="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400"
+                  >
+                    {lang === 'hi' ? 'Contact Us (संपर्क करें)' : 'Contact Us'}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenLegal('privacy')}
+                    className="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400"
+                  >
+                    {lang === 'hi'
+                      ? 'Privacy Policy (गोपनीयता नीति)'
+                      : 'Privacy Policy'}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenLegal('disclaimer')}
+                    className="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400"
+                  >
+                    {lang === 'hi' ? 'Disclaimer (अस्वीकरण)' : 'Disclaimer'}
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-slate-200 pt-6 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center">
+            <p>© {new Date().getFullYear()} {t.footerNote}</p>
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={() => handleOpenLegal('about')}
+                className="cursor-pointer hover:text-slate-900 dark:hover:text-white"
+              >
+                About Us
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => handleOpenLegal('contact')}
+                className="cursor-pointer hover:text-slate-900 dark:hover:text-white"
+              >
+                Contact Us
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => handleOpenLegal('privacy')}
+                className="cursor-pointer hover:text-slate-900 dark:hover:text-white"
+              >
+                Privacy Policy
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => handleOpenLegal('disclaimer')}
+                className="cursor-pointer hover:text-slate-900 dark:hover:text-white"
+              >
+                Disclaimer
+              </button>
+            </div>
           </div>
         </div>
       </footer>
