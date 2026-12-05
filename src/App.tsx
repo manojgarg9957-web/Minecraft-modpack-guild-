@@ -69,7 +69,15 @@ export default function App() {
 
   const uniqueVersions = useMemo(() => {
     const set = new Set(MODPACKS_CATALOG.map((p) => p.mcVersion));
-    return Array.from(set);
+    return Array.from(set).sort((a, b) => {
+      const pa = a.split('.').map(Number);
+      const pb = b.split('.').map(Number);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        const diff = (pb[i] ?? 0) - (pa[i] ?? 0);
+        if (diff !== 0) return diff;
+      }
+      return 0;
+    });
   }, []);
 
   const filteredModpacks = useMemo(() => {
@@ -543,6 +551,7 @@ export default function App() {
                       setPlatformFilter('all');
                       setLoaderFilter('all');
                       setVersionFilter('all');
+                      setOnlyCompatible(false);
                     }}
                     className="cursor-pointer rounded-lg border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                   >

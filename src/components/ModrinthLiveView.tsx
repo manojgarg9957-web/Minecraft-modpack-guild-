@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { unzipSync, strFromU8 } from 'fflate';
 import {
   Box,
@@ -59,11 +59,43 @@ const CF_PRESET_QUERIES = [
   'DawnCraft',
   'Medieval MC',
   'Fear Nightfall',
-  'Crazy Craft',
-  'Pixelmon',
   'SkyFactory',
+  'Prominence',
+  'Pixelmon',
   'Create',
 ];
+
+const CF_KNOWN_PACKS: { id: number; keywords: string[] }[] = [
+  { id: 285109, keywords: ['rlcraft', 'rl craft', 'shivaxi'] },
+  { id: 925200, keywords: ['all the mods 10', 'atm10', 'atm 10', 'all the mods'] },
+  { id: 715572, keywords: ['all the mods 9', 'atm9', 'atm 9', 'all the mods'] },
+  { id: 876781, keywords: ['better mc', 'bmc4', 'better minecraft'] },
+  { id: 296062, keywords: ['skyfactory', 'sky factory', 'skyfactory 4', 'sf4'] },
+  { id: 829758, keywords: ['dawncraft', 'dawn craft'] },
+  { id: 466901, keywords: ['prominence', 'prominence ii', 'prominence 2'] },
+  { id: 876851, keywords: ['medieval mc', 'mmc4'] },
+  { id: 490660, keywords: ['deceasedcraft', 'zombie'] },
+  { id: 887839, keywords: ['fear nightfall', 'horror'] },
+  { id: 572778, keywords: ['roguelike', 'rad2', 'rad 2'] },
+  { id: 957753, keywords: ['cisco', 'ciscos'] },
+  { id: 643605, keywords: ['steampunk', 'steam punk', 'create'] },
+  { id: 681792, keywords: ['create astral', 'create', 'astral'] },
+  { id: 349129, keywords: ['mc eternal', 'eternal'] },
+  { id: 256289, keywords: ['project ozone', 'po3', 'skyblock'] },
+  { id: 899572, keywords: ['all of fabric', 'aof7'] },
+  { id: 878495, keywords: ['valhelsia'] },
+  { id: 268208, keywords: ['sevtech', 'sev tech'] },
+  { id: 882461, keywords: ['enigmatica', 'e9e'] },
+  { id: 711537, keywords: ['vault hunters'] },
+  { id: 389615, keywords: ['pixelmon'] },
+  { id: 396246, keywords: ['fabulously optimized', 'fps', 'performance'] },
+  { id: 252507, keywords: ['gtnh', 'gregtech', 'new horizons'] },
+];
+
+function isSafeHttpUrl(url?: string | null): url is string {
+  if (!url) return false;
+  return /^https?:\/\//i.test(url.trim());
+}
 
 function formatDownloads(num: number): string {
   if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
@@ -135,8 +167,13 @@ export const ModrinthLiveView: React.FC<ModrinthLiveViewProps> = ({
     'all'
   );
 
+  const searchReqIdRef = useRef(0);
+  const detailReqIdRef = useRef(0);
+  const cfVersionReqIdRef = useRef(0);
+
   // Fetch Modrinth Packs
   const fetchModrinthPacks = useCallback(async (searchQuery: string) => {
+    const reqId = ++searchReqIdRef.current;
     setLoading(true);
     setError(false);
     try {
@@ -153,64 +190,127 @@ export const ModrinthLiveView: React.FC<ModrinthLiveViewProps> = ({
       );
       if (!res.ok) throw new Error('Modrinth search failed');
       const data = await res.json();
+      if (reqId !== searchReqIdRef.current) return;
       setHits(Array.isArray(data.hits) ? data.hits : []);
     } catch {
-      setError(true);
+      if (reqId === searchReqIdRef.current) {
+        setError(true);
+      }
     } finally {
-      setLoading(false);
+      if (reqId === searchReqIdRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   // Fetch CurseForge Packs via public CurseForge index (api.modpacks.ch)
   const fetchCurseForgePacks = useCallback(async (searchQuery: string) => {
+    const reqId = ++searchReqIdRef.current;
     setLoading(true);
     setError(false);
     try {
-      const q = searchQuery.trim();
+      const q = searchQuery.trim().toLowerCase();
+      const merged: CurseForgeSearchPack[] = [];
+      const seen = new Set<number>();
+
+      const pushPack = (p: CurseForgeSearchPack | null | undefined) => {
+        if (!p || !p.id || !p.name || seen.has(p.id)) return;
+        seen.add(p.id);
+        merged.push(p);
+      };
+
       if (!q) {
-        const defaultTerms = [
-          'all the mods',
-          'rlcraft',
-          'better mc',
-          'dawncraft',
+        // Load top flagship CurseForge modpacks live by verified Project IDs
+        const topIds = [
+          285109, 925200, 876781, 296062, 715572, 829758,
+          466901, 490660, 876851, 887839, 572778, 643605,
         ];
-        const responses = await Promise.all(
-          defaultTerms.map((term) =>
-            fetch(
-              `https://api.modpacks.ch/public/curseforge/search/6?term=${encodeURIComponent(
-                term
-              )}`
-            ).then((r) => (r.ok ? r.json() : { packs: [] }))
+        const details = await Promise.all(
+          topIds.map((id) =>
+            fetch(`https://api.modpacks.ch/public/curseforge/${id}`)
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null)
           )
         );
-        const merged: CurseForgeSearchPack[] = [];
-        const seen = new Set<number>();
-        responses.forEach((resp) => {
-          const list: CurseForgeSearchPack[] = Array.isArray(resp.packs)
-            ? resp.packs
-            : [];
-          list.slice(0, 4).forEach((p) => {
-            if (!seen.has(p.id)) {
-              seen.add(p.id);
-              merged.push(p);
-            }
-          });
+        details.forEach((d) => {
+          if (d && d.status !== 'error' && d.id) {
+            pushPack(d);
+          }
         });
-        setCfPacks(merged);
       } else {
-        const res = await fetch(
-          `https://api.modpacks.ch/public/curseforge/search/18?term=${encodeURIComponent(
-            q
-          )}`
-        );
-        if (!res.ok) throw new Error('CurseForge search failed');
-        const data = await res.json();
-        setCfPacks(Array.isArray(data.packs) ? data.packs.slice(0, 24) : []);
+        // 1. Direct lookup if user typed a numeric CurseForge Project ID or matched flagship packs
+        const directIds: number[] = [];
+        if (/^\d{4,8}$/.test(q)) {
+          directIds.push(Number(q));
+        }
+        CF_KNOWN_PACKS.forEach((entry) => {
+          if (
+            entry.keywords.some(
+              (kw) => kw.includes(q) || q.includes(kw)
+            )
+          ) {
+            if (!directIds.includes(entry.id)) {
+              directIds.push(entry.id);
+            }
+          }
+        });
+
+        const [directResults, searchResp] = await Promise.all([
+          Promise.all(
+            directIds.slice(0, 8).map((id) =>
+              fetch(`https://api.modpacks.ch/public/curseforge/${id}`)
+                .then((r) => (r.ok ? r.json() : null))
+                .catch(() => null)
+            )
+          ),
+          fetch(
+            `https://api.modpacks.ch/public/curseforge/search/50?term=${encodeURIComponent(
+              searchQuery.trim()
+            )}`
+          )
+            .then((r) => (r.ok ? r.json() : { packs: [] }))
+            .catch(() => ({ packs: [] })),
+        ]);
+
+        directResults.forEach((d) => {
+          if (d && d.status !== 'error' && d.id) {
+            pushPack(d);
+          }
+        });
+
+        const liveHits: CurseForgeSearchPack[] = Array.isArray(searchResp?.packs)
+          ? searchResp.packs
+          : [];
+        const queryTokens = q.split(/\s+/).filter(Boolean);
+        liveHits
+          .sort((a, b) => {
+            const aMatch = queryTokens.every((tok) =>
+              a.name.toLowerCase().includes(tok)
+            )
+              ? 1
+              : 0;
+            const bMatch = queryTokens.every((tok) =>
+              b.name.toLowerCase().includes(tok)
+            )
+              ? 1
+              : 0;
+            if (bMatch !== aMatch) return bMatch - aMatch;
+            return (b.installs ?? 0) - (a.installs ?? 0);
+          })
+          .slice(0, 18)
+          .forEach(pushPack);
       }
+
+      if (reqId !== searchReqIdRef.current) return;
+      setCfPacks(merged.slice(0, 24));
     } catch {
-      setError(true);
+      if (reqId === searchReqIdRef.current) {
+        setError(true);
+      }
     } finally {
-      setLoading(false);
+      if (reqId === searchReqIdRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -225,6 +325,7 @@ export const ModrinthLiveView: React.FC<ModrinthLiveViewProps> = ({
 
   const loadCurseForgeVersionMods = useCallback(
     async (packId: number, versionId: number) => {
+      const reqId = ++cfVersionReqIdRef.current;
       setCfVersionLoading(true);
       setCfVersionDetail(null);
       try {
@@ -233,24 +334,31 @@ export const ModrinthLiveView: React.FC<ModrinthLiveViewProps> = ({
         );
         if (res.ok) {
           const data: CurseForgeVersionDetail = await res.json();
+          if (reqId !== cfVersionReqIdRef.current) return;
           setCfVersionDetail(data);
         }
       } catch {
         // Keep current detail header
       } finally {
-        setCfVersionLoading(false);
+        if (reqId === cfVersionReqIdRef.current) {
+          setCfVersionLoading(false);
+        }
       }
     },
     []
   );
 
   const inspectCurseForgePack = async (pack: CurseForgeSearchPack) => {
+    const reqId = ++detailReqIdRef.current;
     setSelectedHit(null);
     setSelectedCfPack({
       id: pack.id,
       name: pack.name,
       synopsis: pack.synopsis,
       description: '',
+      art: pack.art,
+      authors: pack.authors,
+      installs: pack.installs,
     });
     setDetailsLoading(true);
     setCfVersionDetail(null);
@@ -263,6 +371,7 @@ export const ModrinthLiveView: React.FC<ModrinthLiveViewProps> = ({
       );
       if (res.ok) {
         const detail: CurseForgePackDetail = await res.json();
+        if (reqId !== detailReqIdRef.current) return;
         setSelectedCfPack(detail);
         const latestVer = detail.versions?.[0];
         if (latestVer) {
@@ -273,7 +382,9 @@ export const ModrinthLiveView: React.FC<ModrinthLiveViewProps> = ({
     } catch {
       // Retain summary
     } finally {
-      setDetailsLoading(false);
+      if (reqId === detailReqIdRef.current) {
+        setDetailsLoading(false);
+      }
     }
   };
 
@@ -644,17 +755,23 @@ export const ModrinthLiveView: React.FC<ModrinthLiveViewProps> = ({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {selectedCfPack.links?.[0]?.link && (
-                <a
-                  href={selectedCfPack.links[0].link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
-                >
-                  <span>CurseForge</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              )}
+              {(() => {
+                const websiteLink =
+                  selectedCfPack.links?.find((l) => l.type === 'website')
+                    ?.link ?? selectedCfPack.links?.[0]?.link;
+                if (!isSafeHttpUrl(websiteLink)) return null;
+                return (
+                  <a
+                    href={websiteLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
+                  >
+                    <span>CurseForge</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                );
+              })()}
               <button
                 type="button"
                 onClick={() => setSelectedCfPack(null)}
@@ -712,10 +829,26 @@ export const ModrinthLiveView: React.FC<ModrinthLiveViewProps> = ({
 
                   {cfVersionDetail && (
                     <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      {(() => {
+                        const mcTarget = cfVersionDetail.targets?.find(
+                          (tg) => tg.name === 'minecraft'
+                        )?.version;
+                        const loaderTarget = cfVersionDetail.targets?.find(
+                          (tg) => tg.type === 'modloader'
+                        )?.name;
+                        if (!mcTarget && !loaderTarget) return null;
+                        return (
+                          <span>
+                            {[mcTarget ? `Java ${mcTarget}` : '', loaderTarget]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        );
+                      })()}
                       <span>
                         {cfTotalModCount} {t.modsCountSuffix}
                       </span>
-                      {cfVersionDetail.specs?.recommended && (
+                      {cfVersionDetail.specs?.recommended ? (
                         <span>
                           RAM:{' '}
                           {Math.round(
@@ -723,7 +856,7 @@ export const ModrinthLiveView: React.FC<ModrinthLiveViewProps> = ({
                           )}{' '}
                           GB
                         </span>
-                      )}
+                      ) : null}
                     </div>
                   )}
                 </div>
@@ -1133,13 +1266,35 @@ export const ModrinthLiveView: React.FC<ModrinthLiveViewProps> = ({
                 className="group flex cursor-pointer flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 text-left transition-colors hover:border-emerald-500/60 dark:border-slate-800 dark:bg-[#111722] dark:hover:border-emerald-500/50"
               >
                 <div>
-                  <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                    CurseForge · ID #{pack.id}
-                  </p>
-                  <h2 className="font-display mt-1.5 truncate text-base font-bold text-slate-900 group-hover:text-emerald-600 dark:text-white dark:group-hover:text-emerald-400">
-                    {pack.name}
-                  </h2>
-                  <p className="mt-2 line-clamp-2 text-sm text-slate-600 dark:text-slate-300">
+                  <div className="flex items-start gap-3.5">
+                    {isSafeHttpUrl(pack.art?.[0]?.url) ? (
+                      <img
+                        src={pack.art![0].url}
+                        alt={pack.name}
+                        referrerPolicy="no-referrer"
+                        className="h-11 w-11 rounded-lg object-cover shrink-0 bg-slate-800"
+                      />
+                    ) : (
+                      <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 shrink-0">
+                        <Box className="h-5 w-5" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <h2 className="font-display truncate text-base font-bold text-slate-900 group-hover:text-emerald-600 dark:text-white dark:group-hover:text-emerald-400">
+                        {pack.name}
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        CurseForge
+                        {pack.authors?.[0]?.name
+                          ? ` · ${pack.authors[0].name}`
+                          : ''}
+                        {pack.installs
+                          ? ` · ${formatDownloads(pack.installs)}`
+                          : ` · #${pack.id}`}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-3 line-clamp-2 text-sm text-slate-600 dark:text-slate-300">
                     {pack.synopsis}
                   </p>
                 </div>

@@ -130,6 +130,9 @@ export interface CurseForgeSearchPack {
   name: string;
   updated: number;
   synopsis: string;
+  installs?: number;
+  authors?: { name: string }[];
+  art?: { type: string; url: string }[];
 }
 
 export interface CurseForgePackVersionRef {
