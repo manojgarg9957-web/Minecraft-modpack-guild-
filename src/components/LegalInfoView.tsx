@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { ArrowLeft, CheckCircle2, Mail, Send } from 'lucide-react';
 import { Lang } from '../types/modpack';
+import { FaqSection } from './FaqSection';
 
-export type LegalSection = 'about' | 'contact' | 'privacy' | 'disclaimer';
+export type LegalSection = 'about' | 'faq' | 'contact' | 'privacy' | 'disclaimer';
 
 interface LegalInfoViewProps {
   lang: Lang;
@@ -13,6 +14,7 @@ interface LegalInfoViewProps {
 
 const SECTION_LABELS: Record<LegalSection, { en: string; hi: string }> = {
   about: { en: 'About Us', hi: 'हमारे बारे में (About Us)' },
+  faq: { en: 'FAQ', hi: 'सामान्य प्रश्न (FAQ)' },
   contact: { en: 'Contact Us', hi: 'संपर्क करें (Contact Us)' },
   privacy: { en: 'Privacy Policy', hi: 'गोपनीयता नीति (Privacy Policy)' },
   disclaimer: { en: 'Disclaimer', hi: 'अस्वीकरण (Disclaimer)' },
@@ -61,7 +63,7 @@ export const LegalInfoView: React.FC<LegalInfoViewProps> = ({
           aria-label="Site Information Sections"
           className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-[#111722]"
         >
-          {(['about', 'contact', 'privacy', 'disclaimer'] as LegalSection[]).map(
+          {(['about', 'faq', 'contact', 'privacy', 'disclaimer'] as LegalSection[]).map(
             (key) => (
               <button
                 key={key}
@@ -86,7 +88,14 @@ export const LegalInfoView: React.FC<LegalInfoViewProps> = ({
       </div>
 
       {/* Main Content Container */}
-      <article className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#111722] sm:p-8">
+      {section === 'faq' ? (
+        <FaqSection
+          lang={lang}
+          id="legal-faq"
+          onOpenContact={() => onSelectSection('contact')}
+        />
+      ) : (
+        <article className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#111722] sm:p-8">
         {section === 'about' && (
           <div className="max-w-3xl space-y-6">
             <div>
@@ -447,7 +456,8 @@ export const LegalInfoView: React.FC<LegalInfoViewProps> = ({
             </div>
           </div>
         )}
-      </article>
+        </article>
+      )}
     </section>
   );
 };

@@ -3,6 +3,7 @@ import { X, ArrowUpRight, Layers, ShieldCheck } from 'lucide-react';
 import { CATEGORY_LABELS, UI_COPY } from '../data/translations';
 import { MODPACKS_CATALOG } from '../data/modpacksCatalog';
 import { Lang, ModEntry } from '../types/modpack';
+import { ModDetailImages, ModIcon } from './ModVisuals';
 
 interface ModDetailModalProps {
   mod: ModEntry | null;
@@ -47,20 +48,23 @@ export const ModDetailModal: React.FC<ModDetailModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              {CATEGORY_LABELS[mod.category][lang]} · {mod.loaders.join(' / ')} ·{' '}
-              {mod.side}
-            </p>
-            <h2
-              id="mod-modal-title"
-              className="font-display mt-1 text-2xl font-bold text-slate-900 dark:text-white"
-            >
-              {mod.name}
-            </h2>
-            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-              by {mod.author}
-            </p>
+          <div className="flex min-w-0 items-start gap-3.5">
+            <ModIcon mod={mod} size="lg" className="mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {CATEGORY_LABELS[mod.category][lang]} · {mod.loaders.join(' / ')} ·{' '}
+                {mod.side}
+              </p>
+              <h2
+                id="mod-modal-title"
+                className="font-display mt-1 text-2xl font-bold text-slate-900 dark:text-white"
+              >
+                {mod.name}
+              </h2>
+              <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+                by {mod.author}
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -76,6 +80,8 @@ export const ModDetailModal: React.FC<ModDetailModalProps> = ({
           <p className="text-base leading-relaxed text-slate-700 dark:text-slate-200">
             {mod.summary[lang]}
           </p>
+
+          <ModDetailImages mod={mod} lang={lang} />
 
           <div>
             <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">

@@ -10,6 +10,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ComparePacksView } from './components/ComparePacksView';
+import { FaqSection } from './components/FaqSection';
 import { LegalInfoView, LegalSection } from './components/LegalInfoView';
 import { ModDetailModal } from './components/ModDetailModal';
 import { ModDirectoryView } from './components/ModDirectoryView';
@@ -54,6 +55,7 @@ export default function App() {
   const [legalSection, setLegalSection] = useState<LegalSection | null>(() => {
     const hash = window.location.hash.replace('#', '');
     if (hash === 'about') return 'about';
+    if (hash === 'faq') return 'faq';
     if (hash === 'contact') return 'contact';
     if (hash === 'privacy-policy' || hash === 'privacy') return 'privacy';
     if (hash === 'disclaimer') return 'disclaimer';
@@ -72,6 +74,7 @@ export default function App() {
     const onHashChange = () => {
       const hash = window.location.hash.replace('#', '');
       if (hash === 'about') setLegalSection('about');
+      else if (hash === 'faq') setLegalSection('faq');
       else if (hash === 'contact') setLegalSection('contact');
       else if (hash === 'privacy-policy' || hash === 'privacy')
         setLegalSection('privacy');
@@ -191,6 +194,7 @@ export default function App() {
   const handleOpenLegal = (section: LegalSection) => {
     const hashMap: Record<LegalSection, string> = {
       about: '#about',
+      faq: '#faq',
       contact: '#contact',
       privacy: '#privacy-policy',
       disclaimer: '#disclaimer',
@@ -734,6 +738,13 @@ export default function App() {
                 })}
               </div>
             )}
+
+            {/* Home View FAQ Section */}
+            <FaqSection
+              lang={lang}
+              id="home-faq"
+              onOpenContact={() => handleOpenLegal('contact')}
+            />
           </section>
         )}
 
@@ -839,6 +850,15 @@ export default function App() {
                 <li>
                   <button
                     type="button"
+                    onClick={() => handleOpenLegal('faq')}
+                    className="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400"
+                  >
+                    {lang === 'hi' ? 'FAQ (सामान्य प्रश्न)' : 'FAQ'}
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
                     onClick={() => handleOpenLegal('contact')}
                     className="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400"
                   >
@@ -878,6 +898,14 @@ export default function App() {
                 className="cursor-pointer hover:text-slate-900 dark:hover:text-white"
               >
                 About Us
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => handleOpenLegal('faq')}
+                className="cursor-pointer hover:text-slate-900 dark:hover:text-white"
+              >
+                FAQ
               </button>
               <span aria-hidden="true">·</span>
               <button

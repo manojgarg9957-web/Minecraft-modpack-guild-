@@ -18,6 +18,7 @@ import {
 } from '../data/translations';
 import { Lang, ModCategory, ModEntry, ModpackEntry } from '../types/modpack';
 import { evaluatePackForPc, PcSpecs } from '../utils/pcCompatibility';
+import { ModIcon } from './ModVisuals';
 import { PackArtwork } from './PackEmblem';
 
 interface ModpackDetailViewProps {
@@ -351,11 +352,16 @@ export const ModpackDetailView: React.FC<ModpackDetailViewProps> = ({
                     className="group cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50"
                   >
                     <td className="py-3.5 pr-4 align-top">
-                      <div className="font-semibold text-slate-900 group-hover:text-emerald-600 dark:text-white dark:group-hover:text-emerald-400">
-                        {mod.name}
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                        {mod.author}
+                      <div className="flex items-start gap-3">
+                        <ModIcon mod={mod} size="sm" className="mt-0.5" />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 group-hover:text-emerald-600 dark:text-white dark:group-hover:text-emerald-400">
+                            {mod.name}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">
+                            {mod.author}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td className="py-3.5 pr-4 align-top text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">

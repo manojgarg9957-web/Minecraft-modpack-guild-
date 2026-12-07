@@ -2,8 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Search, ArrowUpRight } from 'lucide-react';
 import { MODS_CATALOG } from '../data/modsCatalog';
 import { MODPACKS_CATALOG } from '../data/modpacksCatalog';
+import { getModVisualAssets } from '../data/modMedia';
 import { CATEGORY_LABELS, UI_COPY } from '../data/translations';
 import { Lang, ModCategory, ModEntry, ModLoader } from '../types/modpack';
+import { ModIcon, ModVisualFrame } from './ModVisuals';
 
 interface ModDirectoryViewProps {
   lang: Lang;
@@ -141,37 +143,55 @@ export const ModDirectoryView: React.FC<ModDirectoryViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredMods.map((mod) => (
-            <button
-              key={mod.id}
-              type="button"
-              onClick={() => onInspectMod(mod)}
-              className="group flex cursor-pointer flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 text-left transition-colors hover:border-emerald-500/60 dark:border-slate-800 dark:bg-[#111722] dark:hover:border-emerald-500/50"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {CATEGORY_LABELS[mod.category][lang]} · {mod.side}
-                  </p>
-                  <ArrowUpRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-emerald-500 shrink-0" />
-                </div>
-                <h2 className="font-display mt-2 text-lg font-bold text-slate-900 group-hover:text-emerald-600 dark:text-white dark:group-hover:text-emerald-400">
-                  {mod.name}
-                </h2>
-                <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                  {mod.summary[lang]}
-                </p>
-              </div>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {filteredMods.map((mod) => {
+            const { primaryVisual } = getModVisualAssets(mod);
+            return (
+              <button
+                key={mod.id}
+                type="button"
+                onClick={() => onInspectMod(mod)}
+                className="group flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white text-left transition-colors hover:border-emerald-500/60 dark:border-slate-800 dark:bg-[#111722] dark:hover:border-emerald-500/50"
+              >
+                <div className="w-full">
+                  <ModVisualFrame
+                    mod={mod}
+                    asset={primaryVisual}
+                    alt={`${mod.name} Minecraft mod preview`}
+                    caption={`${CATEGORY_LABELS[mod.category][lang]} · ${mod.side}`}
+                    aspectClass="aspect-[16/9]"
+                  />
 
-              <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-3 font-mono text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                <span className="truncate">{mod.loaders.join(' / ')}</span>
-                <span className="tabular-nums shrink-0">
-                  {packCountByMod[mod.id]} {t.navModpacks}
-                </span>
-              </div>
-            </button>
-          ))}
+                  <div className="p-5 pb-0">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <ModIcon mod={mod} size="md" />
+                        <div className="min-w-0">
+                          <h2 className="font-display truncate text-lg font-bold text-slate-900 group-hover:text-emerald-600 dark:text-white dark:group-hover:text-emerald-400">
+                            {mod.name}
+                          </h2>
+                          <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                            by {mod.author}
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowUpRight className="mt-1 h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-emerald-500 shrink-0" />
+                    </div>
+                    <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                      {mod.summary[lang]}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mx-5 mt-4 flex items-center justify-between border-t border-slate-200 py-3.5 font-mono text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  <span className="truncate">{mod.loaders.join(' / ')}</span>
+                  <span className="tabular-nums shrink-0">
+                    {packCountByMod[mod.id]} {t.navModpacks}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
         </div>
       )}
     </section>
