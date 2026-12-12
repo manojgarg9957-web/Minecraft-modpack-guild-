@@ -53,6 +53,13 @@ export interface CategorySlice {
   count: number;
 }
 
+export interface PublicServerEntry {
+  name: string;
+  ip: string;
+  region: string;
+  note?: BilingualText;
+}
+
 export type PackPlatform = 'CurseForge' | 'Modrinth' | 'FTB';
 
 export interface ModpackEntry {

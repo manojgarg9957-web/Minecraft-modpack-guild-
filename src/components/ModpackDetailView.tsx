@@ -16,10 +16,12 @@ import {
   GENRE_LABELS,
   UI_COPY,
 } from '../data/translations';
+import { getPublicServersForPack } from '../data/publicServers';
 import { Lang, ModCategory, ModEntry, ModpackEntry } from '../types/modpack';
 import { evaluatePackForPc, PcSpecs } from '../utils/pcCompatibility';
 import { ModIcon } from './ModVisuals';
 import { PackArtwork } from './PackEmblem';
+import { PublicServerSection } from './PublicServerList';
 
 interface ModpackDetailViewProps {
   pack: ModpackEntry;
@@ -63,6 +65,11 @@ export const ModpackDetailView: React.FC<ModpackDetailViewProps> = ({
       .map((id) => MODS_CATALOG.find((m) => m.id === id))
       .filter((m): m is ModEntry => Boolean(m));
   }, [pack]);
+
+  const publicServers = useMemo(
+    () => getPublicServersForPack(pack.id),
+    [pack.id]
+  );
 
   const availableCategories = useMemo(() => {
     const set = new Set<ModCategory>();
@@ -259,6 +266,14 @@ export const ModpackDetailView: React.FC<ModpackDetailViewProps> = ({
           })()}
         </div>
       </section>
+
+      {/* Public Multiplayer Server IPs with Copy-to-Clipboard */}
+      <PublicServerSection
+        packName={pack.name}
+        mcVersion={pack.mcVersion}
+        servers={publicServers}
+        lang={lang}
+      />
 
       {/* Included Core Mods Table (immediately accessible!) */}
       <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#111722]">
